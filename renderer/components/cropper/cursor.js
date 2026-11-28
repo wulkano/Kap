@@ -6,13 +6,9 @@ import classNames from 'classnames';
 import {connect, CursorContainer, CropperContainer} from '../../containers';
 
 class Cursor extends React.Component {
-  remote = electron.remote || false;
+  remote = electron.remote;
 
   render() {
-    if (!this.remote) {
-      return null;
-    }
-
     const {
       cursorY,
       cursorX,

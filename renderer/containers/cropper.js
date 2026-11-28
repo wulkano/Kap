@@ -37,15 +37,10 @@ export const findRatioForSize = (width, height) => {
 };
 
 export default class CropperContainer extends Container {
-  remote = electron.remote || false;
+  remote = electron.remote;
 
   constructor() {
     super();
-
-    if (!this.remote) {
-      this.state = {};
-      return;
-    }
 
     const {settings} = this.remote.require('./common/settings');
     this.settings = settings;
