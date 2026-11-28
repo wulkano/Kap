@@ -5,15 +5,10 @@ const barWidth = 464;
 const barHeight = 64;
 
 export default class ActionBarContainer extends Container {
-  remote = electron.remote || false;
+  remote = electron.remote;
 
   constructor() {
     super();
-
-    if (!this.remote) {
-      this.state = {};
-      return;
-    }
 
     this.settings = this.remote.require('./common/settings').settings;
     this.state = {
