@@ -5,8 +5,11 @@ import OptionsContainer from '../options-container';
 import {useState, useEffect, useMemo} from 'react';
 import * as stringMath from 'string-math';
 import VideoMetadataContainer from '../video-metadata-container';
+import VideoTimeContainer from '../video-time-container';
 import {shake} from '../../../utils/inputs';
 import Select, {Separator} from './select';
+import prettyBytes from 'pretty-bytes';
+import {estimateGifSizeBytes} from 'common/estimate-gif-size';
 
 const percentValues = [100, 75, 50, 33, 25, 20, 10];
 
@@ -40,8 +43,9 @@ const {className: keyboardInputClass, styles: keyboardInputStyles} = css.resolve
 `;
 
 const LeftOptions = () => {
-  const {width, height, setDimensions, fps, updateFps, originalFps} = OptionsContainer.useContainer();
+  const {width, height, setDimensions, fps, updateFps, originalFps, format} = OptionsContainer.useContainer();
   const metadata = VideoMetadataContainer.useContainer();
+  const {startTime, endTime} = VideoTimeContainer.useContainer();
 
   const [widthValue, setWidthValue] = useState<string>();
   const [heightValue, setHeightValue] = useState<string>();
@@ -162,6 +166,11 @@ const LeftOptions = () => {
 
   const percentLabel = `${Math.round((width / metadata.width) * 100)}%`;
 
+  const trimDuration = endTime - startTime;
+  const gifEstimate = format === 'gif' && width && height && fps && trimDuration > 0 ?
+    estimateGifSizeBytes({width, height, fps, durationSeconds: trimDuration}) :
+    undefined;
+
   return (
     <div className="container">
       <div className="label">Size</div>
@@ -192,12 +201,26 @@ const LeftOptions = () => {
       <div className="fps">
         <Slider value={fps} min={5} max={originalFps} onChange={updateFps}/>
       </div>
+      {
+        gifEstimate !== undefined && (
+          <div className="size-estimate" title="Estimated GIF size. Mostly static content will be smaller, complex content can be larger.">
+            ~{prettyBytes(gifEstimate)}
+          </div>
+        )
+      }
       {keyboardInputStyles}
       <style jsx>{`
           .container {
             height: 100%;
             display: flex;
             align-items: center;
+
+          .size-estimate {
+            margin-left: 12px;
+            font-size: 12px;
+            color: #aaaaaa;
+            white-space: nowrap;
+          }
           }
 
           .label {
