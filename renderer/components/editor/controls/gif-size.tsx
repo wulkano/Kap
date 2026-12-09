@@ -56,7 +56,7 @@ const GifSize = () => {
         .gif-size {
           position: absolute;
           right: 16px;
-          bottom: calc(100% + 8px);
+          bottom: 100%;
           width: 180px;
           max-width: calc(100vw - 32px);
           min-width: 0;
