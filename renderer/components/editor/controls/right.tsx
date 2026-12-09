@@ -3,6 +3,7 @@ import VideoControlsContainer from '../video-controls-container';
 import VideoMetadataContainer from '../video-metadata-container';
 
 import formatTime from '../../../utils/format-time';
+import GifSize from './gif-size';
 
 const RightControls = () => {
   const {isMuted, mute, unmute} = VideoControlsContainer.useContainer();
@@ -16,6 +17,7 @@ const RightControls = () => {
 
   return (
     <div className="container">
+      <GifSize/>
       <div className="time">{formatTime(duration)}</div>
       <div className="mute">
         {
@@ -26,6 +28,7 @@ const RightControls = () => {
       </div>
       <style jsx>{`
             .container {
+              position: relative;
               display: flex;
               width: 100%;
               align-items: center;
