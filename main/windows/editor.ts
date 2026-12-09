@@ -3,10 +3,13 @@ import type {Video} from '../video';
 import KapWindow from './kap-window';
 import {MenuItemId} from '../menus/utils';
 import {BrowserWindow, dialog} from 'electron';
-import {is} from 'electron-util';
+import {is, fixPathForAsarUnpack} from 'electron-util';
 import fs from 'fs';
 import {saveSnapshot} from '../utils/image-preview';
 import {windowManager} from './manager';
+import {estimateGifSize, GifEstimateOptions} from '../utils/gif-size-estimate';
+import ffmpegPath from '../utils/ffmpeg-path';
+import {settings} from '../common/settings';
 
 const pify = require('pify');
 
@@ -79,6 +82,42 @@ const open = async (video: Video) => {
   });
 
   const editorWindow = editorKapWindow.browserWindow;
+
+  let estimate: {id: number; process: ReturnType<typeof estimateGifSize>} | undefined;
+  editorKapWindow.answerRenderer('estimate-gif-size', async ({id, options}: {id: number; options: GifEstimateOptions}) => {
+    estimate?.process.cancel();
+    const process = estimateGifSize(video.filePath, options, {
+      ffmpegPath,
+      gifsiclePath: fixPathForAsarUnpack(require('gifsicle')),
+      loop: settings.get('loopExports'),
+      lossy: settings.get('lossyCompression', false)
+    });
+    estimate = {id, process};
+    try {
+      return await process;
+    } finally {
+      if (estimate?.process === process) {
+        estimate = undefined;
+      }
+    }
+  });
+  editorKapWindow.answerRenderer('cancel-gif-size-estimate', (id: number) => {
+    if (estimate?.id === id) {
+      estimate.process.cancel();
+    }
+  });
+  const refreshEstimate = () => {
+    estimate?.process.cancel();
+    editorKapWindow.callRenderer('gif-estimate-settings-changed').catch(() => undefined);
+  };
+
+  const stopLoopWatch = settings.onDidChange('loopExports', refreshEstimate);
+  const stopLossyWatch = settings.onDidChange('lossyCompression', refreshEstimate);
+  editorWindow.on('closed', () => {
+    estimate?.process.cancel();
+    stopLoopWatch();
+    stopLossyWatch();
+  });
 
   editors.set(video.filePath, editorWindow);
 
