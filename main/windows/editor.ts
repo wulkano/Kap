@@ -72,6 +72,13 @@ const open = async (video: Video) => {
             id: MenuItemId.saveOriginal,
             accelerator: 'Command+S',
             click: async () => saveOriginal(video)
+          }, {
+            label: 'Discard…',
+            id: MenuItemId.discard,
+            accelerator: 'Command+D',
+            click: () => {
+              editorWindow.close();
+            }
           });
         }
       }
