@@ -1,5 +1,6 @@
-import {systemPreferences, shell, dialog, app} from 'electron';
-const {hasScreenCapturePermission, hasPromptedForPermission} = require('mac-screen-capture-permissions');
+import {systemPreferences, shell, dialog, app, desktopCapturer} from 'electron';
+import fs from 'fs';
+import path from 'path';
 const {ensureDockIsShowing} = require('../utils/dock');
 
 let isDialogShowing = false;
@@ -66,24 +67,55 @@ export const hasMicrophoneAccess = () => getMicrophoneAccess() === 'granted';
 
 // Screen Capture (10.15 and newer)
 
+// Prefer Electron's native status check over `mac-screen-capture-permissions`.
+// That package ships an Intel-only helper (`screen-capture-permissions`), which
+// fails with errno -86 / EBADARCH on Apple Silicon when Rosetta is absent —
+// the unhandled rejection users hit when clicking the tray icon.
+const getScreenCaptureAccess = () => systemPreferences.getMediaAccessStatus('screen');
+
 const screenCaptureFallback = promptSystemPreferences({
   message: 'Kap cannot record the screen.',
   detail: 'Kap requires screen capture access to be able to record the screen. You can grant this in the System Preferences. Afterwards, launch Kap for the changes to take effect.',
   systemPreferencesPath: 'Privacy_ScreenCapture'
 });
 
+export const hasScreenCaptureAccess = () => getScreenCaptureAccess() === 'granted';
+
+// `getMediaAccessStatus` only reads the current status; it does not prompt.
+// The first time access is missing, trigger a real capture request so macOS
+// shows its permission dialog (same role as CGRequestScreenCaptureAccess in
+// the old native helper). Later denials open System Preferences instead.
+const requestedAccessMarker = () => path.join(app.getPath('userData'), '.has-app-requested-screen-capture-permissions');
+
+const hasRequestedScreenCaptureAccess = () => {
+  try {
+    return fs.existsSync(requestedAccessMarker());
+  } catch {
+    return false;
+  }
+};
+
+const requestScreenCaptureAccess = () => {
+  try {
+    fs.writeFileSync(requestedAccessMarker(), '');
+  } catch {
+    // Marker only tracks whether we already asked; ignore write failures.
+  }
+
+  // Not awaited: we care about the permission prompt, not the sources.
+  desktopCapturer.getSources({types: ['screen'], thumbnailSize: {width: 0, height: 0}}).catch(() => undefined);
+};
+
 export const ensureScreenCapturePermissions = (fallback = screenCaptureFallback) => {
-  const hadAsked = hasPromptedForPermission();
-
-  const hasAccess = hasScreenCapturePermission();
-
-  if (hasAccess) {
+  if (hasScreenCaptureAccess()) {
     return true;
   }
 
-  fallback({hasAsked: !hadAsked});
+  if (hasRequestedScreenCaptureAccess()) {
+    fallback();
+  } else {
+    requestScreenCaptureAccess();
+  }
+
   return false;
 };
-
-export const hasScreenCaptureAccess = () => hasScreenCapturePermission();
-
